@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { REPORTS_KEY, SETTINGS_KEY, parseReports, parseSettings, StorageSettings, StoredReport } from "@/lib/storage";
+import { OFFDAYS_KEY, REPORTS_KEY, SETTINGS_KEY, parseOffDays, parseReports, parseSettings, StorageSettings, StoredReport } from "@/lib/storage";
 
 const subscribe = (onChange: () => void) => {
     window.addEventListener("storage", onChange);
@@ -26,4 +26,14 @@ export function useSettings(): StorageSettings | null {
         () => null
     );
     return useMemo(() => (raw === null ? null : parseSettings(raw || null)), [raw]);
+}
+
+// 休みの日を読む。サーバー描画中・初回描画前は null
+export function useOffDays(): string[] | null {
+    const raw = useSyncExternalStore<string | null>(
+        subscribe,
+        () => localStorage.getItem(OFFDAYS_KEY) ?? "[]",
+        () => null
+    );
+    return useMemo(() => (raw === null ? null : parseOffDays(raw)), [raw]);
 }

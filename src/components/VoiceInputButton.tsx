@@ -88,7 +88,7 @@ export default function VoiceInputButton({ onText }: Props) {
                 onClick={toggle}
                 aria-pressed={listening}
                 aria-label={listening ? "音声入力を止める" : "音声で入力する"}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold normal-case transition-colors ${listening
+                className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3.5 text-sm font-bold normal-case transition-colors ${listening
                     ? "animate-pulse bg-red-500 text-white"
                     : "border border-slate-600 bg-slate-800/60 text-slate-300 active:bg-slate-700"
                     }`}

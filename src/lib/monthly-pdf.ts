@@ -128,10 +128,10 @@ const drawRow = (doc: Doc, row: SheetRow | undefined, top: number) => {
     // 日・曜日は、作業のない日も書く
     cellText(doc, String(row.day), CELL.day, top, 8.52, 8.52, 1);
     cellText(doc, row.weekday, CELL.weekday, top, 8.52, 8.52, 1);
+    cellText(doc, row.time, CELL.time, top, 7.56, 6, 1); // 休みにした平日は「休み」
     if (!row.hasWork) return;
 
     cellText(doc, row.site, CELL.site, top, 7.56);
-    cellText(doc, row.time, CELL.time, top, 7.56, 6, 1);
     cellText(doc, row.content, CELL.content, top, 7.56);
     cellText(doc, row.overtimeNote, CELL.note, top, 7.56);
 

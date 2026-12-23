@@ -7,12 +7,14 @@ interface CalendarPickerProps {
     value: string;
     onChange: (date: string) => void;
     submittedDates: string[];
+    offDays: string[];
 }
 
 export default function CalendarPicker({
     value,
     onChange,
     submittedDates,
+    offDays,
 }: CalendarPickerProps) {
     const selectedDate = value ? new Date(value + "T00:00:00") : new Date();
     const [viewYear, setViewYear] = useState(selectedDate.getFullYear());
@@ -31,8 +33,8 @@ export default function CalendarPicker({
         const from = `${viewYear}-${pad(viewMonth + 1)}-01`;
         const last = new Date(viewYear, viewMonth + 1, 0).getDate();
         const to = `${viewYear}-${pad(viewMonth + 1)}-${pad(last)}`;
-        return new Set(getMissingWeekdays(from, to, submittedDates));
-    }, [viewYear, viewMonth, submittedDates]);
+        return new Set(getMissingWeekdays(from, to, submittedDates, offDays));
+    }, [viewYear, viewMonth, submittedDates, offDays]);
 
     const calendarDays = useMemo(() => {
         const firstDay = new Date(viewYear, viewMonth, 1);
@@ -64,15 +66,15 @@ export default function CalendarPicker({
         <div className="rounded-2xl border border-slate-700/50 bg-slate-800/40 p-3">
             {/* ヘッダー */}
             <div className="flex items-center justify-between mb-2">
-                <button type="button" onClick={prevMonth}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-700/50 active:bg-slate-600/50 transition-colors">
+                <button type="button" onClick={prevMonth} aria-label="前の月"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-700/50 active:bg-slate-600/50 transition-colors">
                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
                     </svg>
                 </button>
                 <h3 className="text-sm font-bold text-white">{viewYear}年 {monthNames[viewMonth]}</h3>
-                <button type="button" onClick={nextMonth}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-700/50 active:bg-slate-600/50 transition-colors">
+                <button type="button" onClick={nextMonth} aria-label="次の月"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-700/50 active:bg-slate-600/50 transition-colors">
                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                     </svg>
@@ -91,17 +93,18 @@ export default function CalendarPicker({
             {/* 日付グリッド */}
             <div className="grid grid-cols-7 gap-0.5">
                 {calendarDays.map((day, idx) => {
-                    if (day === null) return <div key={`e-${idx}`} className="h-9" />;
+                    if (day === null) return <div key={`e-${idx}`} className="h-11" />;
                     const dateStr = formatDate(day);
                     const isSelected = dateStr === value;
                     const isToday = dateStr === today;
                     const isSubmitted = submittedSet.has(dateStr);
                     const isMissing = missingSet.has(dateStr);
+                    const isOff = offDays.includes(dateStr);
                     const dow = idx % 7;
 
                     return (
                         <button key={dateStr} type="button" onClick={() => onChange(dateStr)}
-                            className={`relative h-9 rounded-lg text-xs font-medium transition-all duration-100 active:scale-95
+                            className={`relative h-11 rounded-lg text-xs font-medium transition-all duration-100 active:scale-95
                                 ${isSelected
                                     ? "bg-sky-500 text-white shadow-md shadow-sky-500/30 scale-105 z-10 font-bold"
                                     : isSubmitted
@@ -115,6 +118,9 @@ export default function CalendarPicker({
                             {day}
                             {isSubmitted && !isSelected && (
                                 <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-emerald-400" />
+                            )}
+                            {isOff && (
+                                <span className={`absolute inset-x-0 bottom-0 text-[9px] font-bold leading-none ${isSelected ? "text-white" : "text-slate-400"}`}>休</span>
                             )}
                             {isMissing && !isSelected && (
                                 <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-amber-400" />
@@ -132,6 +138,7 @@ export default function CalendarPicker({
                 <span className="flex items-center gap-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />未入力の平日
                 </span>
+                <span>休 休み</span>
                 <span className="flex items-center gap-1">
                     <span className="h-2 w-2 rounded-sm bg-sky-500" />選択中
                 </span>

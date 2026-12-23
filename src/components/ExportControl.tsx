@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import MissingDays from "./MissingDays";
+import RowOvertimeCheck from "./RowOvertimeCheck";
 import { generateMonthlyReportData, exportToExcel, exportToPDF } from "@/lib/export";
-import { useReports, useSettings } from "@/lib/use-reports";
-import { formatShortDate, getMissingWeekdays, getPeriodOfMonth } from "@/lib/dates";
+import { useOffDays, useReports, useSettings } from "@/lib/use-reports";
+import { getMissingWeekdays, getPeriodOfMonth } from "@/lib/dates";
 import { buildMonthlySheet, defaultPrescribedDays } from "@/lib/monthly-sheet";
-import { getSettings, saveSettings, type MonthlyNote } from "@/lib/storage";
+import { getSettings, saveSettings, setOffDays, type MonthlyNote } from "@/lib/storage";
 
 export const ExportControl = () => {
     // 現在の日付から初期値を設定（例: 今日が2/18なら、2月度(1/16-2/15)または3月度(2/16-3/15)）
@@ -21,13 +24,16 @@ export const ExportControl = () => {
     const [month, setMonth] = useState(initialMonth);
 
     // 選択中の月度に、入力していない平日がないか
+    const router = useRouter();
     const reports = useReports();
+    const offDays = useOffDays();
     const period = getPeriodOfMonth(year, month);
     const missing = useMemo(
-        () => getMissingWeekdays(period.from, period.to, (reports ?? []).map((r) => r.reportDate)),
-        [reports, period.from, period.to]
+        () => getMissingWeekdays(period.from, period.to, (reports ?? []).map((r) => r.reportDate), offDays ?? []),
+        [reports, offDays, period.from, period.to]
     );
     const inPeriod = (reports ?? []).filter((r) => r.reportDate >= period.from && r.reportDate <= period.to);
+    const offInPeriod = (offDays ?? []).filter((d) => d >= period.from && d <= period.to);
     const totalManDays = inPeriod.reduce(
         (sum, r) => sum + r.workEntries.reduce((s, e) => s + (e.manDays || 0), 0),
         0
@@ -59,10 +65,11 @@ export const ExportControl = () => {
                 prescribedDays: savedDays,
                 noteText,
                 excludedNoteDates: excludedDates,
+                offDays: offDays ?? [],
             }),
         // excludedDates は毎回新しい配列になるため、中身が変わったときだけ作り直す
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [reports, year, month, reporterName, savedDays, noteText, excludedDates.join(",")]
+        [reports, offDays, year, month, reporterName, savedDays, noteText, excludedDates.join(",")]
     );
 
     const changeDays = (value: string) => {
@@ -103,6 +110,8 @@ export const ExportControl = () => {
     };
 
     return (
+        <>
+        <RowOvertimeCheck reports={reports ?? []} />
         <div className="rounded-2xl border border-slate-700 bg-slate-800 p-4 shadow-sm">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-300">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-purple-500/20 text-purple-400">
@@ -248,10 +257,14 @@ export const ExportControl = () => {
 
             {/* この月度の集計と、入力漏れの確認 */}
             <div className="mt-4 space-y-3 border-t border-slate-700 pt-4">
-                <div className="grid grid-cols-2 gap-3 text-center">
+                <div className="grid grid-cols-3 gap-3 text-center">
                     <div className="rounded-xl bg-slate-900/50 p-2">
                         <div className="text-[11px] text-slate-400">入力した日</div>
                         <div className="text-lg font-bold text-white">{inPeriod.length}日</div>
+                    </div>
+                    <div className="rounded-xl bg-slate-900/50 p-2">
+                        <div className="text-[11px] text-slate-400">休み</div>
+                        <div className="text-lg font-bold text-white">{offInPeriod.length}日</div>
                     </div>
                     <div className="rounded-xl bg-slate-900/50 p-2">
                         <div className="text-[11px] text-slate-400">人工の合計</div>
@@ -264,28 +277,11 @@ export const ExportControl = () => {
                             ✓ この月度に入力漏れの平日はありません
                         </p>
                     ) : (
-                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-3">
-                            <p className="mb-2 text-xs font-bold text-amber-300">
-                                ⚠ 未入力の平日が{missing.length}日あります（タップで入力）
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                                {missing.map((d) => (
-                                    <Link
-                                        key={d}
-                                        href={`/?date=${d}`}
-                                        className="rounded-full border border-amber-500/40 bg-slate-900/60 px-3 py-1 text-xs font-semibold text-amber-200 active:bg-amber-500/20"
-                                    >
-                                        {formatShortDate(d)}
-                                    </Link>
-                                ))}
-                            </div>
-                            <p className="mt-2 text-[10px] text-amber-200/70">
-                                ※ 最初に入力した日以降の平日を表示します。祝日や休みの日も含まれます。
-                            </p>
-                        </div>
+                        <MissingDays days={missing} limit={12} onOpen={(d) => router.push(`/?date=${d}`)} onMarkOff={(dates) => setOffDays(dates, true)} />
                     )
                 )}
             </div>
         </div>
+        </>
     );
 };

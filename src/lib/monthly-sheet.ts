@@ -11,7 +11,7 @@ export interface SheetRow {
     day: number; // 日（1〜31）
     weekday: string; // 曜日
     hasWork: boolean; // その日の日報がある
-    greyed: boolean; // 作業のない土日（灰色にする）
+    greyed: boolean; // 作業のない土日と、休みにした日（灰色にする）
     site: string; // 現場名
     time: string; // 作業時間（例 8:00～17:00）
     content: string; // 主な作業内容
@@ -94,11 +94,15 @@ const num = (v: string | undefined): number => {
     return isNaN(n) || n < 0 ? 0 : n;
 };
 
+// 休みにした平日の、作業時間の欄に書く文字（元のExcelの選択肢にある書き方）
+export const OFF_LABEL = "休み";
+
 export interface SheetOptions {
     reporterName?: string;
     prescribedDays?: number;
     noteText?: string; // 備考欄に自由に書く内容
     excludedNoteDates?: string[]; // 備考欄に載せない日報の備考（日付）
+    offDays?: string[]; // 休みにした日
 }
 
 export const buildMonthlySheet = (
@@ -110,6 +114,7 @@ export const buildMonthlySheet = (
     const reporterName = (options.reporterName ?? "").trim();
     const { from, to } = getPeriodOfMonth(year, month);
     const byDate = new Map(reports.map((r) => [r.reportDate, r]));
+    const offDays = new Set(options.offDays ?? []);
 
     const rows: SheetRow[] = [];
     const remarkCandidates: { date: string; line: string }[] = [];
@@ -124,9 +129,9 @@ export const buildMonthlySheet = (
             rows.push({
                 ...base,
                 hasWork: false,
-                greyed: isWeekend(date),
+                greyed: isWeekend(date) || offDays.has(date),
                 site: "",
-                time: "",
+                time: offDays.has(date) && !isWeekend(date) ? OFF_LABEL : "",
                 content: "",
                 overtimeNote: "",
                 names: [],
