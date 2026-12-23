@@ -28,6 +28,9 @@ interface Props {
     options: StorageSettings;
     // true を返すと閉じる（上書きの確認でやめたときは false）
     onApply: (data: ScheduleApply) => boolean;
+    // 予定表で休みの日を、休みにする
+    onMarkOff: (date: string) => void;
+    offDays: string[];
 }
 
 const LABEL_KEY = "nippo_schedule_label";
@@ -58,7 +61,7 @@ const STATUS_LABEL: Record<ScheduleDay["status"], string> = {
     not_found: "予定表に見つかりません",
 };
 
-export default function ScheduleImport({ anchorDate, options, onApply }: Props) {
+export default function ScheduleImport({ anchorDate, options, onApply, onMarkOff, offDays }: Props) {
     const [open, setOpen] = useState(false);
     const [enabled, setEnabled] = useState<boolean | null>(null);
     const [label, setLabel] = useState("");
@@ -199,13 +202,9 @@ export default function ScheduleImport({ anchorDate, options, onApply }: Props) 
             <button
                 type="button"
                 onClick={openSheet}
-                className="flex w-full items-center gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3 py-2.5 text-left text-xs text-violet-200 active:bg-violet-500/20 transition-colors"
+                className="min-h-13 w-full rounded-2xl border border-slate-600 px-3 text-[15px] font-semibold text-slate-100 active:bg-slate-800"
             >
-                <span className="text-base">📷</span>
-                <span className="min-w-0 flex-1">
-                    <span className="block font-bold">予定表の写真から入力</span>
-                    <span className="block text-violet-300/80">現場・一緒に作業する人・人数を読み取って入れます</span>
-                </span>
+                予定表の写真から
             </button>
 
             {open && (
@@ -217,7 +216,7 @@ export default function ScheduleImport({ anchorDate, options, onApply }: Props) 
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="mb-3 flex items-center justify-between">
-                            <h2 className="text-base font-bold text-white">📷 予定表の写真から入力</h2>
+                            <h2 className="text-base font-bold text-white">予定表の写真から入力</h2>
                             <button type="button" onClick={() => setOpen(false)} aria-label="閉じる" className="rounded-full p-1 text-slate-400 active:bg-slate-700">
                                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -309,6 +308,17 @@ export default function ScheduleImport({ anchorDate, options, onApply }: Props) 
                                                     {d.confidence === "low" && <span className="ml-1 text-amber-300">（要確認）</span>}
                                                 </span>
                                             </div>
+
+                                            {d.status === "off" && (
+                                                <button
+                                                    type="button"
+                                                    disabled={offDays.includes(plan.date)}
+                                                    onClick={() => onMarkOff(plan.date)}
+                                                    className="mt-2 min-h-11 w-full rounded-xl border border-slate-600 px-3 text-sm font-bold text-slate-100 active:bg-slate-700 disabled:opacity-50"
+                                                >
+                                                    {offDays.includes(plan.date) ? "休みにしました" : "この日を休みにする"}
+                                                </button>
+                                            )}
 
                                             {(d.status === "site" || d.status === "office") && (
                                                 <div className="mt-2 space-y-2">

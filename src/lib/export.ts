@@ -1,4 +1,4 @@
-import { getReports } from "./storage";
+import { getOffDays, getReports } from "./storage";
 import { drawMonthlySheet, PDF_FONT_FILE, PDF_FONT_NAME } from "./monthly-pdf.ts";
 import type { MonthlySheet } from "./monthly-sheet.ts";
 import * as XLSX from "xlsx";
@@ -32,8 +32,7 @@ export const generateMonthlyReportData = (year: number, month: number): MonthlyR
     const endDate = new Date(year, month - 1, 15);
 
     const reports = getReports();
-    console.log("All Reports:", reports); // デバッグ用
-    console.log("Target Period:", startDate.toISOString(), "~", endDate.toISOString());
+    const offDays = new Set(getOffDays());
 
     const result: MonthlyReportData[] = [];
 
@@ -49,7 +48,6 @@ export const generateMonthlyReportData = (year: number, month: number): MonthlyR
 
         // その日の日報を探す
         const report = reports.find((r) => r.reportDate === dateStr);
-        console.log(`Checking date: ${dateStr}, Found:`, !!report); // デバッグ用
 
         if (report) {
             // データあり
@@ -83,12 +81,12 @@ export const generateMonthlyReportData = (year: number, month: number): MonthlyR
                 remarks: report.remarks || "",
             });
         } else {
-            // データなし（空行）
+            // データなし（空行。休みにした日は「休み」と書く）
             result.push({
                 date: `${d.getMonth() + 1}/${d.getDate()}`,
                 dayOfWeek,
                 siteName: "",
-                content: "",
+                content: offDays.has(dateStr) ? "休み" : "",
                 location: "",
                 manDays: 0,
                 materials: "",

@@ -131,7 +131,7 @@ export default function SettingsPage() {
         if (!pendingBackup) return;
         if (
             mode === "overwrite" &&
-            !confirm("この端末の設定と日報をすべて削除し、バックアップの内容に置き換えます。よろしいですか？")
+            !confirm("この端末の設定・日報・休みの日をすべて削除し、バックアップの内容に置き換えます。よろしいですか？")
         ) {
             return;
         }
@@ -613,7 +613,7 @@ export default function SettingsPage() {
                     <div className="rounded-2xl border border-slate-700 bg-slate-800/50 p-4 space-y-3">
                         {settings.presets.length === 0 ? (
                             <p className="text-xs leading-relaxed text-slate-400">
-                                まだ登録がありません。日報入力画面で作業者と現場を選び、「＋今の組み合わせを登録」を押すと追加されます。
+                                まだ登録がありません。入力画面で現場と人を選び、「材料・備考・その他」の「この現場と人を、組み合わせとして登録する」を押すと追加されます。
                             </p>
                         ) : (
                             <ul className="space-y-2">

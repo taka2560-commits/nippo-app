@@ -34,17 +34,18 @@ export const formatShortDate = (date: string): string => {
 
 // 入力が無い平日を返す。
 // 数え始めるのは最初の日報の日付から、数え終わるのは昨日まで（今日は入力中なので含めない）。
+// 休みにした日は数えない。
 // 日報が1件も無いときは、使い始めて間もないので空を返す。
-export const getMissingWeekdays = (from: string, to: string, reportDates: string[]): string[] => {
+export const getMissingWeekdays = (from: string, to: string, reportDates: string[], offDays: string[] = []): string[] => {
     if (reportDates.length === 0) return [];
     const first = [...reportDates].sort()[0];
     const start = first > from ? first : from;
     const yesterday = addDays(todayStr(), -1);
     const end = to < yesterday ? to : yesterday;
-    const submitted = new Set(reportDates);
+    const done = new Set([...reportDates, ...offDays]);
     const missing: string[] = [];
     for (let d = start; d <= end; d = addDays(d, 1)) {
-        if (!isWeekend(d) && !submitted.has(d)) missing.push(d);
+        if (!isWeekend(d) && !done.has(d)) missing.push(d);
     }
     return missing;
 };
@@ -54,3 +55,9 @@ export const getPeriodOfMonth = (year: number, month: number): { from: string; t
     from: toDateStr(new Date(year, month - 2, 16)),
     to: toDateStr(new Date(year, month - 1, 15)),
 });
+
+// 入力画面の上に並べる7日間。ふだんは今日までの7日、先の日付や古い日付を選んだときは、その日が入る7日にする
+export const weekWindow = (selected: string, today: string): string[] => {
+    const end = selected > today ? selected : selected >= addDays(today, -6) ? today : addDays(selected, 3);
+    return Array.from({ length: 7 }, (_, i) => addDays(end, i - 6));
+};

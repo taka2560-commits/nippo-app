@@ -35,7 +35,7 @@ export interface StorageSettings {
     monthlyNotes: Record<string, MonthlyNote>;
     // 固定オプション（編集不可だが保存はしておく）
     manDayOptions: string[];
-    overtimeOptions: string[]; // 早出残業の選択肢（0.5h, 1.0h...）
+    overtimeOptions: string[]; // 以前の「作業ごとの早出残業」の選択肢。今は使わないが、古いバックアップのために残す
     earlyStartOptions: string[];
     overtimeHoursOptions: string[];
 }
@@ -151,6 +151,7 @@ const DEFAULT_SETTINGS: StorageSettings = {
 
 export const SETTINGS_KEY = "nippo_settings";
 export const REPORTS_KEY = "nippo_reports";
+export const OFFDAYS_KEY = "nippo_offdays";
 
 // 保存されている文字列から設定を作る（足りない項目は初期値で補う）
 export const parseSettings = (stored: string | null): StorageSettings => {
@@ -266,6 +267,8 @@ export const saveReport = (report: StoredReport) => {
         reports.push({ ...report, submittedAt: new Date().toISOString() });
     }
     localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
+    // 日報を入れた日は、休みではなくなる
+    writeOffDays(getOffDays().filter((d) => d !== report.reportDate));
     notifyStorageChange();
 };
 
@@ -274,6 +277,68 @@ export const deleteReport = (date: string) => {
     const reports = getReports();
     const newReports = reports.filter((r) => r.reportDate !== date);
     localStorage.setItem(REPORTS_KEY, JSON.stringify(newReports));
+    notifyStorageChange();
+};
+
+// 休みの日（"YYYY-MM-DD" の一覧）。日報とは別に持ち、出勤日数や人工の集計には入れない
+export const parseOffDays = (stored: string | null): string[] => {
+    if (!stored) return [];
+    try {
+        return cleanOffDays(JSON.parse(stored));
+    } catch {
+        return [];
+    }
+};
+
+const cleanOffDays = (v: unknown): string[] =>
+    Array.isArray(v)
+        ? Array.from(new Set(v.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort()
+        : [];
+
+export const getOffDays = (): string[] => {
+    if (typeof window === "undefined") return [];
+    return parseOffDays(localStorage.getItem(OFFDAYS_KEY));
+};
+
+const writeOffDays = (dates: string[]) => localStorage.setItem(OFFDAYS_KEY, JSON.stringify(cleanOffDays(dates)));
+
+// 休みにする／休みをやめる。日報のある日は休みにしない
+export const setOffDays = (dates: string[], off: boolean) => {
+    if (typeof window === "undefined") return;
+    const current = getOffDays();
+    if (off) {
+        const reported = new Set(getReports().map((r) => r.reportDate));
+        writeOffDays([...current, ...dates.filter((d) => !reported.has(d))]);
+    } else {
+        writeOffDays(current.filter((d) => !dates.includes(d)));
+    }
+    notifyStorageChange();
+};
+
+// 「元に戻す」ための控え：指定した日の日報と休みの状態を、そのまま覚えて戻す
+export interface DaysSnapshot {
+    days: { date: string; report: StoredReport | null; off: boolean }[];
+}
+
+export const snapshotDays = (dates: string[]): DaysSnapshot => {
+    const reports = getReports();
+    const off = getOffDays();
+    return {
+        days: dates.map((date) => ({
+            date,
+            report: reports.find((r) => r.reportDate === date) ?? null,
+            off: off.includes(date),
+        })),
+    };
+};
+
+export const restoreDays = (snapshot: DaysSnapshot) => {
+    if (typeof window === "undefined") return;
+    const dates = new Set(snapshot.days.map((d) => d.date));
+    const reports = getReports().filter((r) => !dates.has(r.reportDate));
+    for (const d of snapshot.days) if (d.report) reports.push(d.report);
+    localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
+    writeOffDays([...getOffDays().filter((d) => !dates.has(d)), ...snapshot.days.filter((d) => d.off).map((d) => d.date)]);
     notifyStorageChange();
 };
 
@@ -287,6 +352,7 @@ export interface BackupData {
     exportedAt: string;
     settings: StorageSettings;
     reports: StoredReport[];
+    offDays: string[]; // 休みの日
 }
 
 export type ImportMode = "merge" | "overwrite";
@@ -303,6 +369,7 @@ export const createBackup = (): BackupData => ({
     exportedAt: new Date().toISOString(),
     settings: getSettings(),
     reports: getReports(),
+    offDays: getOffDays(),
 });
 
 export const getBackupFileName = (): string => {
@@ -398,6 +465,7 @@ export const parseBackup = (text: string): BackupData => {
             monthlyNotes: sanitizeNotes(settings.monthlyNotes),
         },
         reports,
+        offDays: cleanOffDays(data.offDays), // 旧バージョンのバックアップには無いので、空として扱う
     };
 };
 
@@ -442,11 +510,13 @@ export const restoreBackup = (backup: BackupData, mode: ImportMode): ImportResul
 
     let settings: StorageSettings;
     let reports: StoredReport[];
+    let offDays = backup.offDays;
 
     if (mode === "overwrite") {
         settings = backup.settings;
         reports = backup.reports;
     } else {
+        offDays = [...getOffDays(), ...backup.offDays];
         settings = mergeSettings(getSettings(), backup.settings);
         const byDate = new Map<string, StoredReport>();
         for (const r of getReports()) byDate.set(r.reportDate, r);
@@ -457,6 +527,8 @@ export const restoreBackup = (backup: BackupData, mode: ImportMode): ImportResul
     reports.sort((a, b) => a.reportDate.localeCompare(b.reportDate));
     saveSettings(settings);
     localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
+    const reported = new Set(reports.map((r) => r.reportDate));
+    writeOffDays(offDays.filter((d) => !reported.has(d))); // 日報のある日は日報を優先する
     notifyStorageChange();
 
     return { reportCount: reports.length, importedReportCount: backup.reports.length };
